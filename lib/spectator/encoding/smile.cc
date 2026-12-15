@@ -60,7 +60,7 @@ void SmilePayload::Append(size_t n)
 	i >>= 7U;
 	if (i <= 0x7F)
 	{
-		buffer_.Append(kTokenInt32, static_cast<uint8_t>(i), b2, b1, b0);
+		buffer_.Append(kByteInt32, static_cast<uint8_t>(i), b2, b1, b0);
 		return;
 	}
 	// no, need all 5 bytes
