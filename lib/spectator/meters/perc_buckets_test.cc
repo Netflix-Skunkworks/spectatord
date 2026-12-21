@@ -4,6 +4,12 @@
 
 using namespace spectator;
 
+namespace spectator
+{
+// defined in percentile_buckets.cc, but not part of the public header
+auto GetPercBucketValue(size_t i) -> int64_t;
+}  // namespace spectator
+
 TEST(PercentileBuckets, IndexOf)
 {
 	EXPECT_EQ(0, PercentileBucketIndexOf(-1));
@@ -14,6 +20,18 @@ TEST(PercentileBuckets, IndexOf)
 	EXPECT_EQ(4, PercentileBucketIndexOf(4));
 	EXPECT_EQ(25, PercentileBucketIndexOf(87));
 	EXPECT_EQ(PercentileBucketsLength() - 1, PercentileBucketIndexOf(std::numeric_limits<int64_t>::max()));
+}
+
+TEST(PercentileBuckets, BucketBoundaries)
+{
+	int64_t lower = 0;
+	for (size_t i = 0; i < PercentileBucketsLength(); ++i)
+	{
+		auto upper = GetPercBucketValue(i);
+		EXPECT_EQ(upper, PercentileBucket(lower)) << lower;
+		EXPECT_EQ(upper, PercentileBucket(upper - 1)) << upper - 1;
+		lower = upper;
+	}
 }
 
 TEST(PercentileBuckets, IndexOfSanityCheck)
