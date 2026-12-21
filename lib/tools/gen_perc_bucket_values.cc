@@ -32,6 +32,10 @@ static void init()
 		exp += kDigits;
 	}
 	bucketValues.push_back(std::numeric_limits<int64_t>::max());
+
+	// Sentinel: the index of the overflow bucket, so that kPowerOf4Index[power + 1] is always
+	// valid and marks the end of the range for the last power of 4.
+	powerOf4Index.push_back(bucketValues.size() - 1);
 }
 
 int main(int argc, char* argv[])

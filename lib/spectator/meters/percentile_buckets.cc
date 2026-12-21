@@ -1,5 +1,6 @@
 #include "percentile_bucket_values.inc"
 #include "percentile_buckets.h"
+#include <algorithm>
 #include <limits>
 
 namespace spectator
@@ -30,8 +31,9 @@ auto PercentileBucketIndexOf(int64_t v) -> size_t
 	auto base = prevPowerOf4;
 	auto delta = base / 3;
 	auto offset = static_cast<size_t>((v - base) / delta);
-	size_t pos = offset + kPowerOf4Index.at(shift / 2);
-	return pos >= kBucketValues.size() - 1 ? kBucketValues.size() - 1 : pos + 1;
+	auto power = shift / 2;
+	// The last interval before the next power of four can be wider than delta.
+	return std::min(kPowerOf4Index.at(power) + offset + 1, kPowerOf4Index.at(power + 1));
 }
 
 void Percentiles(const std::array<int64_t, PercentileBucketsLength()>& counts, const std::vector<double>& pcts,
