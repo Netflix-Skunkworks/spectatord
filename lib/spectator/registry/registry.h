@@ -192,7 +192,7 @@ struct all_meters
 	auto size() const -> size_t
 	{
 		return age_gauges_.size() + counters_.size() + dist_sums_.size() + gauges_.size() + max_gauges_.size() +
-		       mono_counters_.size() + mono_counters_uint_.size() + timers_.size();
+		       mono_counters_.size() + mono_counters_uint_.size() + mono_sampled_.size() + timers_.size();
 	}
 
 	auto measure(int64_t meter_ttl) const -> std::vector<Measurement>
@@ -206,6 +206,7 @@ struct all_meters
 		max_gauges_.measure(&res, meter_ttl);
 		mono_counters_.measure(&res, meter_ttl);
 		mono_counters_uint_.measure(&res, meter_ttl);
+		mono_sampled_.measure(&res, meter_ttl);
 		timers_.measure(&res, meter_ttl);
 		return res;
 	}
@@ -235,6 +236,9 @@ struct all_meters
 		total_expired += expired;
 		total_count += count;
 		std::tie(expired, count) = mono_counters_uint_.remove_expired(meter_ttl);
+		total_expired += expired;
+		total_count += count;
+		std::tie(expired, count) = mono_sampled_.remove_expired(meter_ttl);
 		total_expired += expired;
 		total_count += count;
 		std::tie(expired, count) = timers_.remove_expired(meter_ttl);
@@ -344,6 +348,10 @@ class Registry
 	auto MonotonicCountersUint() const -> std::vector<const MonotonicCounterUint*>
 	{
 		return all_meters_.mono_counters_uint_.get_values();
+	}
+	auto MonotonicSampledMeters() const -> std::vector<const MonotonicSampled*>
+	{
+		return all_meters_.mono_sampled_.get_values();
 	}
 	auto Timers() const -> std::vector<const Timer*> { return all_meters_.timers_.get_values(); }
 	auto GetLastSuccessTime() const -> int64_t { return publisher_.GetLastSuccessTime(); }

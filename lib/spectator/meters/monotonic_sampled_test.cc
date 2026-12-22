@@ -53,6 +53,18 @@ TEST(MonotonicSampled, NegativeDelta)
 	EXPECT_EQ(expected, ms.front());
 }
 
+TEST(MonotonicSampled, SameTimestamp)
+{
+	auto c = getMonotonicSampled("same.ts");
+	c.Set(100, s_to_ns(1));
+	c.Set(160, s_to_ns(1));
+	EXPECT_TRUE(std::isnan(c.SampledRate())) << "points with the same timestamp do not define a rate";
+
+	spectator::Measurements ms;
+	c.Measure(&ms);
+	EXPECT_TRUE(ms.empty()) << "an infinite rate should not be published";
+}
+
 TEST(MonotonicSampled, Id)
 {
 	auto c = getMonotonicSampled("id");
