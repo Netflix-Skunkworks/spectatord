@@ -280,6 +280,8 @@ class Registry
 	auto operator=(Registry&&) -> Registry& = delete;
 	~Registry() noexcept { Stop(); }
 	auto GetConfig() const noexcept -> const Config&;
+	// a copy of the common tags, which the admin server can change while the daemon runs
+	auto CommonTags() const -> std::map<std::string, std::string>;
 	auto GetLogger() const noexcept -> logger_ptr;
 
 	void OnMeasurements(measurements_callback fn) noexcept;
@@ -360,6 +362,9 @@ class Registry
 	logger_ptr logger_;
 
 	detail::all_meters all_meters_;
+
+	// guards the common tags of the config, which are changed by the admin server and read by the publisher
+	mutable absl::Mutex common_tags_mutex_;
 
 	std::vector<measurements_callback> ms_callbacks_{};
 	std::shared_ptr<DistributionSummary> registry_size_;

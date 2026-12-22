@@ -45,12 +45,13 @@ void GET_root(HTTPServerRequest& req, HTTPServerResponse& res)
 	           << "}";
 }
 
-void GET_config(HTTPServerRequest& req, HTTPServerResponse& res, const spectator::Config& config)
+void GET_config(HTTPServerRequest& req, HTTPServerResponse& res, const spectator::Config& config,
+                const std::map<std::string, std::string>& tags)
 {
 	Object::Ptr obj = new Object(true);
 
 	Object::Ptr common_tags = new Object(true);
-	for (auto& pair : config.common_tags)
+	for (auto& pair : tags)
 	{
 		common_tags->set(pair.first, pair.second);
 	}
@@ -361,7 +362,7 @@ void RequestHandler::handleRequest(HTTPServerRequest& req, HTTPServerResponse& r
 	else if (req.getURI() == "/config" && req.getMethod() == "GET")
 	{
 		// get the full spectator configuration
-		GET_config(req, res, this->registry.GetConfig());
+		GET_config(req, res, this->registry.GetConfig(), this->registry.CommonTags());
 	}
 	else if (req.getURI() == "/config/common_tags" && req.getMethod() == "GET")
 	{

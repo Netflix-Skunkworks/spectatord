@@ -184,8 +184,15 @@ auto Registry::Measurements() const noexcept -> std::vector<Measurement>
 	return res;
 }
 
+auto Registry::CommonTags() const -> std::map<std::string, std::string>
+{
+	absl::MutexLock lock{&common_tags_mutex_};
+	return config_->common_tags;
+}
+
 void Registry::UpdateCommonTag(const std::string& k, const std::string& v)
 {
+	absl::MutexLock lock{&common_tags_mutex_};
 	auto it = config_->common_tags.find(k);
 	if (it != config_->common_tags.end())
 	{
@@ -197,7 +204,11 @@ void Registry::UpdateCommonTag(const std::string& k, const std::string& v)
 	}
 }
 
-void Registry::EraseCommonTag(const std::string& k) { config_->common_tags.erase(k); }
+void Registry::EraseCommonTag(const std::string& k)
+{
+	absl::MutexLock lock{&common_tags_mutex_};
+	config_->common_tags.erase(k);
+}
 
 bool Registry::DeleteMeter(const std::string& type, const Id& id)
 {

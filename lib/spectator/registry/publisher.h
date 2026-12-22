@@ -53,7 +53,7 @@ class Publisher
 	      pool_{num_sender_threads_}
 	{
 		buffers_.resize(num_sender_threads_);
-		for (const auto& kv : registry_->GetConfig().common_tags)
+		for (const auto& kv : registry_->CommonTags())
 		{
 			common_tags_.add(kv.first, kv.second);
 		}
@@ -396,6 +396,25 @@ class Publisher
 		return std::make_pair(num_sent, num_err);
 	}
 
+	auto current_common_tags() const -> const Tags& { return common_tags_; }
+
+	// The common tags can be changed while the daemon runs (the admin server does it). Take the current
+	// ones before the batches are built: the threads of the pool only read them, and they are done with
+	// them before the next call.
+	void refresh_common_tags()
+	{
+		Tags current;
+		for (const auto& kv : registry_->CommonTags())
+		{
+			current.add(kv.first, kv.second);
+		}
+		if (!(current == common_tags_))
+		{
+			registry_->GetLogger()->info("Publishing metrics with the following common tags: {}", current);
+			common_tags_ = std::move(current);
+		}
+	}
+
 	void send_metrics()
 	{
 		auto logger = registry_->GetLogger();
@@ -414,6 +433,8 @@ class Publisher
 			}
 			return;
 		}
+
+		refresh_common_tags();
 
 		if (logger->should_log(spdlog::level::trace))
 		{
