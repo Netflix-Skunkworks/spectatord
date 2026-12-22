@@ -68,4 +68,15 @@ auto udp_info(int port, const char* proc_file) -> std::optional<udp_info_t>
 	return {};
 }
 
+auto udp_info(int port, const char* proc_file_v4, const char* proc_file_v6) -> std::optional<udp_info_t>
+{
+	auto v4 = udp_info(port, proc_file_v4);
+	auto v6 = udp_info(port, proc_file_v6);
+	if (!v4) return v6;
+	if (!v6) return v4;
+	return udp_info_t{v4->num_dropped + v6->num_dropped, v4->rx_queue_bytes + v6->rx_queue_bytes};
+}
+
+auto udp_info(int port) -> std::optional<udp_info_t> { return udp_info(port, "/proc/net/udp", "/proc/net/udp6"); }
+
 }  // namespace spectatord

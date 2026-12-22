@@ -602,7 +602,7 @@ void Server::upkeep()
 
 void Server::update_network_metrics()
 {
-	// parse /proc/net/udp to get dropped packets for our ports
+	// parse /proc/net/udp and /proc/net/udp6 to get dropped packets for our ports
 	const auto& cfg = registry_->GetConfig();
 
 	static auto udp_packets_dropped_ctr = registry_->GetMonotonicCounter("spectatord.udpPacketsDropped");
