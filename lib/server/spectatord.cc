@@ -103,6 +103,11 @@ auto Server::parse_lines(char* buffer, const handler_t& parser) -> std::optional
 	return err_msg;
 }
 
+// Histograms and timers record a sampled value 1 / rate times, because there is no way to record a
+// value with a weight. A tiny rate would hold a receive thread (or overflow the loop counter), so
+// the rate of these types has a floor.
+static constexpr double kMinSampledRate = 1e-3;
+
 static void update_statsd_metric(spectator::Registry* registry, StatsdMetricType type, spectator::Id id, double value,
                                  double sampling_rate)
 {
@@ -227,9 +232,16 @@ auto Server::parse_statsd_line(const char* buffer) -> std::optional<std::string>
 		{
 			++p;
 			sampling_rate = std::strtod(p, &last_char);
-			if (last_char == p || sampling_rate <= 0 || sampling_rate > 1)
+			// written as a negated range check so that NaN ("@nan") is rejected too
+			if (last_char == p || !(sampling_rate > 0 && sampling_rate <= 1))
 			{
 				return fmt::format("Invalid sampling rate for name={}", name);
+			}
+			if (sampling_rate < kMinSampledRate &&
+			    (type == StatsdMetricType::Histogram || type == StatsdMetricType::Timing))
+			{
+				return fmt::format("Sampling rate below {} is not supported for histograms and timers, name={}",
+				                   kMinSampledRate, name);
 			}
 			p = last_char;
 			if (*p == '|')
