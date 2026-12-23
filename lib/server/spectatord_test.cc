@@ -176,6 +176,50 @@ TEST(Spectatord, Statsd_SampledHistogram)
 	test_statsd(h.get(), expected);
 }
 
+TEST(Spectatord, Statsd_SampledHistogramMinRate)
+{
+	// the lowest rate that is accepted
+	char_ptr h{strdup("song.length:240|h|@0.001")};
+	std::map<std::string, double> expected{{"spectatord.parsedCount|statistic=count", 1},
+	                                       {"song.length|statistic=count", 1000},
+	                                       {"song.length|statistic=totalAmount", 240 * 1000},
+	                                       {"song.length|statistic=totalOfSquares", 240 * 240 * 1000},
+	                                       {"song.length|statistic=max", 240}};
+	test_statsd(h.get(), expected);
+}
+
+TEST(Spectatord, Statsd_SampledRateBelowMin)
+{
+	// one datagram would be a billion records, or never end for a rate this small
+	for (const auto* line :
+	     {"song.length:240|h|@0.000000001", "req.latency:350|ms|@0.0000000000001", "song.length:240|h|@0.0009"})
+	{
+		char_ptr l{strdup(line)};
+		std::map<std::string, double> expected{{"spectatord.parseErrors|statistic=count", 1}};
+		test_statsd(l.get(), expected);
+	}
+}
+
+TEST(Spectatord, Statsd_SampledRateNaN)
+{
+	// NaN fails every comparison, so it must be rejected explicitly, for every metric type
+	for (const auto* line : {"song.length:240|h|@nan", "req.latency:350|ms|@nan", "page.views:1|c|@nan"})
+	{
+		char_ptr l{strdup(line)};
+		std::map<std::string, double> expected{{"spectatord.parseErrors|statistic=count", 1}};
+		test_statsd(l.get(), expected);
+	}
+}
+
+TEST(Spectatord, Statsd_CounterSmallRate)
+{
+	// counters divide by the rate, so a small rate is cheap
+	char_ptr c{strdup("page.views:1|c|@0.000001")};
+	std::map<std::string, double> expected{{"spectatord.parsedCount|statistic=count", 1},
+	                                       {"page.views|statistic=count", 1e6}};
+	test_statsd(c.get(), expected);
+}
+
 TEST(Spectatord, DISABLED_Statsd_SetCardinality)
 {
 	char_ptr s{strdup("users.uniques:1234|s")};
