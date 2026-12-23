@@ -16,6 +16,16 @@ struct udp_info_t
 	int64_t rx_queue_bytes;
 };
 
-std::optional<udp_info_t> udp_info(int port, const char* proc_file = "/proc/net/udp");
+// read one table of udp sockets, such as /proc/net/udp or /proc/net/udp6
+std::optional<udp_info_t> udp_info(int port, const char* proc_file);
+
+// read the sockets of a port from both the given IPv4 and IPv6 tables. If the port is in both, the
+// values are added.
+std::optional<udp_info_t> udp_info(int port, const char* proc_file_v4, const char* proc_file_v6);
+
+// read the sockets of a port from both the IPv4 and the IPv6 tables, which are separate files. The
+// daemon listens on `::` by default, and that socket is only listed in /proc/net/udp6. If the port is
+// in both, the values are added.
+std::optional<udp_info_t> udp_info(int port);
 
 }  // namespace spectatord
