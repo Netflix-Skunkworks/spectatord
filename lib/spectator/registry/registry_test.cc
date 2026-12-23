@@ -262,4 +262,46 @@ TEST(Registry, DeleteMeters)
 	EXPECT_DOUBLE_EQ(r.AgeGauges().size(), 0.0);
 }
 
+struct TestPublisher : public spectator::Publisher<Registry>
+{
+	using spectator::Publisher<Registry>::Publisher;
+	using spectator::Publisher<Registry>::refresh_common_tags;
+	using spectator::Publisher<Registry>::current_common_tags;
+};
+
+TEST(Registry, CommonTagsSnapshot)
+{
+	Registry r{GetConfiguration(), spectatord::Logger()};
+	r.UpdateCommonTag("nf.app", "first");
+	auto snapshot = r.CommonTags();
+	EXPECT_EQ(snapshot["nf.app"], "first");
+
+	// a snapshot is a copy
+	r.UpdateCommonTag("nf.app", "second");
+	EXPECT_EQ(snapshot["nf.app"], "first");
+	EXPECT_EQ(r.CommonTags()["nf.app"], "second");
+}
+
+TEST(Publisher, CommonTagsFollowTheRegistry)
+{
+	// the admin server changes the tags of the registry while the daemon runs, and the next send uses them
+	auto get = [](const TestPublisher& p, const char* k)
+	{ return std::string{p.current_common_tags().at(spectator::intern_str(k)).Get()}; };
+	Registry r{GetConfiguration(), spectatord::Logger()};
+	r.UpdateCommonTag("nf.app", "first");
+	TestPublisher p{&r};
+	EXPECT_EQ(get(p, "nf.app"), "first");
+
+	r.UpdateCommonTag("nf.app", "second");
+	r.UpdateCommonTag("mantisJobId", "42");
+	p.refresh_common_tags();
+	EXPECT_EQ(get(p, "nf.app"), "second");
+	EXPECT_EQ(get(p, "mantisJobId"), "42");
+
+	r.EraseCommonTag("nf.app");
+	p.refresh_common_tags();
+	EXPECT_FALSE(p.current_common_tags().has(spectator::intern_str("nf.app")));
+	EXPECT_EQ(get(p, "mantisJobId"), "42");
+}
+
 }  // namespace

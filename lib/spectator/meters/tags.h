@@ -71,10 +71,20 @@ class Tags
 
 	auto operator=(Tags&& o) noexcept -> Tags&
 	{
+		if (this == &o)
+		{
+			return *this;
+		}
+		if (is_large())
+		{
+			// release the heap storage of the current value before it is replaced
+			free(begin_);
+		}
 		size_ = o.size_;
 		if (is_large())
 		{
 			begin_ = o.begin_;
+			U.capacity_ = o.U.capacity_;
 			o.begin_ = nullptr;
 		}
 		else

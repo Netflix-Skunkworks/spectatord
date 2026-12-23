@@ -120,4 +120,47 @@ TEST(Tags, Copy_Add)
 	}
 }
 
+auto make_tags(const std::string& prefix, int n) -> spectator::Tags
+{
+	spectator::Tags t;
+	for (auto i = 0; i < n; ++i)
+	{
+		t.add(fmt::format("{}k{:02}", prefix, i), fmt::format("{}v{:02}", prefix, i));
+	}
+	return t;
+}
+
+TEST(Tags, MoveAssign)
+{
+	using spectator::intern_str;
+	// large over large: the old storage is released, and more tags can be added after
+	auto t = make_tags("a", 20);
+	t = make_tags("b", 30);
+	EXPECT_EQ(t.size(), 30);
+	EXPECT_FALSE(t.has(intern_str("ak00")));
+	EXPECT_EQ(t.at(intern_str("bk29")), intern_str("bv29"));
+	for (auto i = 30; i < 100; ++i)
+	{
+		t.add(fmt::format("bk{:02}", i), fmt::format("bv{:02}", i));
+	}
+	EXPECT_EQ(t.size(), 100);
+	EXPECT_EQ(t.at(intern_str("bk99")), intern_str("bv99"));
+	EXPECT_EQ(t.at(intern_str("bk00")), intern_str("bv00"));
+
+	// large over small, and small over large
+	auto small = make_tags("c", 2);
+	small = make_tags("d", 20);
+	EXPECT_EQ(small.size(), 20);
+	EXPECT_EQ(small.at(intern_str("dk19")), intern_str("dv19"));
+	small = make_tags("e", 3);
+	EXPECT_EQ(small.size(), 3);
+	EXPECT_EQ(small.at(intern_str("ek02")), intern_str("ev02"));
+	EXPECT_FALSE(small.has(intern_str("dk19")));
+
+	// the same object
+	auto& same = small;
+	small = std::move(same);
+	EXPECT_EQ(small.size(), 3);
+}
+
 }  // namespace
