@@ -238,8 +238,8 @@ TEST_F(AdminServerTest, GET_metrics)
 	Object::Ptr object = result.extract<Object::Ptr>();
 
 	std::vector<std::string> expected_keys{"age_gauges", "counters",      "dist_summaries",     "gauges",
-	                                       "max_gauges", "mono_counters", "mono_counters_uint", "stats",
-	                                       "timers"};
+	                                       "max_gauges", "mono_counters", "mono_counters_uint", "mono_sampled",
+	                                       "stats",      "timers"};
 	std::vector<std::string> found_keys;
 
 	for (auto& it : *object)

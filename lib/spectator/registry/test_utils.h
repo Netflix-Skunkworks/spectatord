@@ -57,9 +57,21 @@ inline auto my_mono_counters(const spectator::Registry& registry) -> std::vector
 	return filter_my_meters(registry.MonotonicCounters());
 }
 
+inline auto my_mono_counters_uint(const spectator::Registry& registry)
+    -> std::vector<const spectator::MonotonicCounterUint*>
+{
+	return filter_my_meters(registry.MonotonicCountersUint());
+}
+
+inline auto my_mono_sampled(const spectator::Registry& registry) -> std::vector<const spectator::MonotonicSampled*>
+{
+	return filter_my_meters(registry.MonotonicSampledMeters());
+}
+
 inline auto my_meters_size(const spectator::Registry& registry) -> size_t
 {
 	return my_timers(registry).size() + my_counters(registry).size() + my_gauges(registry).size() +
 	       my_age_gauges(registry).size() + my_max_gauges(registry).size() + my_ds(registry).size() +
-	       my_mono_counters(registry).size();
+	       my_mono_counters(registry).size() + my_mono_counters_uint(registry).size() +
+	       my_mono_sampled(registry).size();
 }

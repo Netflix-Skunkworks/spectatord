@@ -83,6 +83,28 @@ TEST(Registry, MonotonicCounter)
 	EXPECT_DOUBLE_EQ(r.GetMonotonicCounter("m", Tags{{"id", "2"}})->Delta(), 101);
 }
 
+TEST(Registry, MonotonicSampled)
+{
+	Registry r{GetConfiguration(), spectatord::Logger()};
+	auto base_number = r.Size();
+	auto ns = [](int seconds) { return int64_t(1000) * 1000 * 1000 * seconds; };
+
+	// the meter counts in the size of the registry, so that its memory is visible
+	auto c = r.GetMonotonicSampled("sampled");
+	EXPECT_EQ(r.Size(), 1 + base_number);
+
+	// the first point only sets the starting value
+	c->Set(100, ns(1));
+	auto ms = measurements_to_map(r.Measurements());
+	EXPECT_EQ(ms.count("sampled|statistic=count"), 0);
+
+	// the next one is published as a rate
+	c->Set(160, ns(7));
+	ms = measurements_to_map(r.Measurements());
+	ASSERT_EQ(ms.count("sampled|statistic=count"), 1);
+	EXPECT_DOUBLE_EQ(ms["sampled|statistic=count"], 10.0);
+}
+
 TEST(Registry, Timer)
 {
 	Registry r{GetConfiguration(), spectatord::Logger()};
@@ -146,9 +168,10 @@ TEST(Registry, Expiration)
 	auto d = r.GetDistributionSummary("d");
 	auto t = r.GetTimer("t");
 	auto m = r.GetMaxGauge("m");
+	auto x = r.GetMonotonicSampled("x");
 
 	auto my_size = my_meters_size(r);
-	ASSERT_EQ(my_size, 5);
+	ASSERT_EQ(my_size, 6);
 
 	usleep(2000);  // 2ms
 	c->Increment();
@@ -156,7 +179,9 @@ TEST(Registry, Expiration)
 	g->Set(1.0);
 	r.expire();
 
+	// the sampled meter is expired with the others
 	ASSERT_EQ(my_meters_size(r), 2);
+	ASSERT_TRUE(my_mono_sampled(r).empty());
 }
 
 TEST(Registry, Size)

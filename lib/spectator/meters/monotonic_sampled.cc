@@ -58,6 +58,11 @@ auto MonotonicSampled::SampledRate() const noexcept -> double
 {
 	absl::MutexLock lock(&mutex_);
 	auto delta_t = (ts_ - prev_ts_) / 1e9;
+	if (delta_t <= 0)
+	{
+		// two points with the same timestamp do not define a rate, and would otherwise divide by zero
+		return kNaN;
+	}
 	return (value_ - prev_value_) / delta_t;
 }
 

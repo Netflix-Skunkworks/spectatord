@@ -240,6 +240,15 @@ void GET_metrics(HTTPServerRequest& req, HTTPServerResponse& res, spectator::Reg
 	}
 	obj->set("mono_counters_uint", mono_counters_uint);
 
+	Poco::JSON::Array::Ptr mono_sampled = new Poco::JSON::Array(true);
+	for (auto it : registry.MonotonicSampledMeters())
+	{
+		auto meter = fmt_meter_object((spectator::Meter*)it);
+		meter->set("value", fmt::format("{}", it->SampledRate()));
+		mono_sampled->add(meter);
+	}
+	obj->set("mono_sampled", mono_sampled);
+
 	Poco::JSON::Array::Ptr timers = new Poco::JSON::Array(true);
 	for (auto it : registry.Timers())
 	{
@@ -257,9 +266,10 @@ void GET_metrics(HTTPServerRequest& req, HTTPServerResponse& res, spectator::Reg
 	auto max_gauges_size = registry.MaxGauges().size();
 	auto mono_counters_size = registry.MonotonicCounters().size();
 	auto mono_counters_uint_size = registry.MonotonicCountersUint().size();
+	auto mono_sampled_size = registry.MonotonicSampledMeters().size();
 	auto timers_size = registry.Timers().size();
 	auto total = age_gauges_size + counters_size + dist_summaries_size + gauges_size + max_gauges_size +
-	             mono_counters_size + mono_counters_uint_size + timers_size;
+	             mono_counters_size + mono_counters_uint_size + mono_sampled_size + timers_size;
 	stats->set("age_gauges.size", age_gauges_size);
 	stats->set("counters.size", counters_size);
 	stats->set("dist_summaries.size", dist_summaries_size);
@@ -267,6 +277,7 @@ void GET_metrics(HTTPServerRequest& req, HTTPServerResponse& res, spectator::Reg
 	stats->set("max_gauges.size", max_gauges_size);
 	stats->set("mono_counters.size", mono_counters_size);
 	stats->set("mono_counters_uint.size", mono_counters_uint_size);
+	stats->set("mono_sampled.size", mono_sampled_size);
 	stats->set("timers.size", timers_size);
 	stats->set("total.size", total);
 	obj->set("stats", stats);
