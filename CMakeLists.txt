@@ -59,6 +59,7 @@ add_executable(spectator_test
     "lib/spectator/registry/distinct_count_sketch_test.cc"
     "lib/spectator/registry/perc_dist_summary_test.cc"
     "lib/spectator/registry/perc_timer_test.cc"
+    "lib/spectator/registry/publisher_test.cc"
     "lib/spectator/registry/registry_test.cc"
     "lib/spectator/registry/test_utils.cc"
     "lib/spectator/strings/string_intern_test.cc"

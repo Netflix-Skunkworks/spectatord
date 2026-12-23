@@ -34,6 +34,57 @@ auto get_counter(R* registry, Tags tags) -> std::shared_ptr<Counter>
 	tags.add("nf.process", registry->GetConfig().process_name);
 	return registry->GetCounter(kSpectatorMeasurements, std::move(tags));
 }
+
+// The validation errors of a response from the aggregator. The answer comes from another service,
+// so nothing in it is trusted: the types are checked, and the count is limited to the batch.
+struct AggrErrors
+{
+	// false if the body is not an object with an integer errorCount between 0 and the size of the batch
+	bool valid{false};
+	// the number of measurements that were rejected, at most the size of the batch
+	size_t count{0};
+	// the messages that explain the errors, the entries that are not strings are ignored
+	std::vector<std::string> messages;
+	// true if the count was more than the batch and was limited to it
+	bool clamped{false};
+};
+
+inline auto parse_aggr_errors(const rapidjson::Document& body, size_t num_measurements) -> AggrErrors
+{
+	AggrErrors res;
+	if (!body.IsObject())
+	{
+		return res;
+	}
+	auto count_it = body.FindMember("errorCount");
+	if (count_it == body.MemberEnd() || !count_it->value.IsInt())
+	{
+		return res;
+	}
+	auto err_count = count_it->value.GetInt();
+	if (err_count < 0)
+	{
+		return res;
+	}
+	res.valid = true;
+	res.count = static_cast<size_t>(err_count);
+	if (res.count > num_measurements)
+	{
+		res.count = num_measurements;
+		res.clamped = true;
+	}
+	if (body.HasMember("message") && body["message"].IsArray())
+	{
+		for (const auto& msg : body["message"].GetArray())
+		{
+			if (msg.IsString())
+			{
+				res.messages.emplace_back(msg.GetString(), msg.GetStringLength());
+			}
+		}
+	}
+	return res;
+}
 }  // namespace detail
 
 template <typename R>
@@ -349,26 +400,31 @@ class Publisher
 			}
 			else
 			{
-				if (body.HasMember("errorCount"))
+				auto errors = detail::parse_aggr_errors(body, num_measurements);
+				if (errors.valid)
 				{
-					auto err_count = body["errorCount"].GetInt();
-					num_err = err_count;
-					num_sent = num_measurements - err_count;
+					if (errors.clamped)
+					{
+						logger->error(
+						    "errorCount in the JSON response from {} is more than the {} measurements sent: {}", uri,
+						    num_measurements, http_response.raw_body);
+					}
+					num_err = errors.count;
+					num_sent = num_measurements - errors.count;
 					if (status_metrics_enabled)
 					{
-						invalidMetrics_->Add(err_count);
+						invalidMetrics_->Add(static_cast<double>(errors.count));
 						sentMetrics_->Add(static_cast<double>(num_sent));
 					}
-					auto messages = body["message"].GetArray();
-					for (auto& msg : messages)
+					for (auto& msg : errors.messages)
 					{
-						err_messages->emplace(std::string(msg.GetString(), msg.GetStringLength()));
+						err_messages->emplace(std::move(msg));
 					}
 				}
 				else
 				{
-					logger->error("Missing errorCount field in JSON response from {}: {}", uri, http_code,
-					              http_response.raw_body);
+					logger->error("Missing or invalid errorCount field in JSON response from {} - status {}: {}", uri,
+					              http_code, http_response.raw_body);
 					if (status_metrics_enabled)
 					{
 						droppedOther_->Add(num_measurements);
@@ -480,8 +536,8 @@ class Publisher
 		}
 		batches_to_do.Wait();
 
-		auto num_err = 0U;
-		auto num_sent = 0U;
+		size_t num_err = 0U;
+		size_t num_sent = 0U;
 		tsl::hopscotch_set<std::string> err_messages;
 		for (const auto& resp_pair : responses)
 		{
