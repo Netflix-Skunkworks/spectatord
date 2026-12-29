@@ -74,6 +74,24 @@ struct meter_map
 		return insert_result.first->second;
 	}
 
+	// return the existing meter, or insert a new one if the map holds fewer than max_size meters,
+	// otherwise return nullptr. the lookup, the size check, and the insert happen under one lock.
+	auto find_or_insert_bounded(const Id& id, size_t max_size) -> std::shared_ptr<M>
+	{
+		absl::MutexLock lock(&meters_mutex_);
+		if (auto it = meters_.find(id); it != meters_.end())
+		{
+			return it->second;
+		}
+		if (meters_.size() >= max_size)
+		{
+			return nullptr;
+		}
+		auto meter = std::make_shared<M>(id);
+		const auto& meter_id = meter->MeterId();
+		return meters_.emplace(meter_id, std::move(meter)).first->second;
+	}
+
 	auto at(const Id& id) -> std::shared_ptr<M>
 	{
 		absl::MutexLock lock(&meters_mutex_);
@@ -247,7 +265,7 @@ struct all_meters
 		return {total_expired, total_count};
 	}
 
-	auto insert_age_gauge(Id id) { return age_gauges_.insert(std::make_shared<AgeGauge>(std::move(id))); }
+	auto find_or_insert_age_gauge(const Id& id, size_t limit) { return age_gauges_.find_or_insert_bounded(id, limit); }
 
 	auto insert_counter(Id id) { return counters_.insert(std::make_shared<Counter>(std::move(id))); }
 

@@ -27,34 +27,26 @@ auto Registry::GetLogger() const noexcept -> logger_ptr { return logger_; }
 
 auto Registry::GetAgeGauge(Id id) noexcept -> std::shared_ptr<AgeGauge>
 {
-	if (all_meters_.age_gauges_.contains(id))
+	const auto limit = config_->age_gauge_limit;
+	if (auto age_gauge = all_meters_.find_or_insert_age_gauge(id, limit))
 	{
-		return all_meters_.age_gauges_.at(id);
+		return age_gauge;
 	}
-	else
+
+	logger_->warn("max number of age gauges ({}) has been reached, skipping creation", limit);
+
+	// exchange so that only one thread dumps the known age gauges
+	if (age_gauge_first_warn_.exchange(false))
 	{
-		if (all_meters_.age_gauges_.size() < config_->age_gauge_limit)
+		const auto known_ids = all_meters_.age_gauges_.get_ids();
+		for (size_t i = 0; i < known_ids.size(); ++i)
 		{
-			return all_meters_.insert_age_gauge(std::move(id));
-		}
-		else
-		{
-			logger_->warn("max number of age gauges ({}) has been reached, skipping creation",
-			              config_->age_gauge_limit);
-
-			if (age_gauge_first_warn_)
-			{
-				auto known_age_gauges = all_meters_.age_gauges_.get_ids();
-				for (size_t i = 0; i < known_age_gauges.size(); ++i)
-				{
-					logger_->warn("known age gauge {}: {}", i, known_age_gauges[i]);
-				}
-				age_gauge_first_warn_ = false;
-			}
-
-			return std::make_shared<AgeGauge>(std::move(id));
+			logger_->warn("known age gauge {}: {}", i, known_ids[i]);
 		}
 	}
+
+	// hand back a meter that is not registered, so callers can still update it
+	return std::make_shared<AgeGauge>(std::move(id));
 }
 
 auto Registry::GetAgeGauge(std::string_view name, Tags tags) noexcept -> std::shared_ptr<AgeGauge>
@@ -216,7 +208,7 @@ bool Registry::DeleteMeter(const std::string& type, const Id& id)
 	{
 		return all_meters_.age_gauges_.remove_one(id);
 	}
-	else if (type == "g")
+	if (type == "g")
 	{
 		return all_meters_.gauges_.remove_one(id);
 	}
